@@ -2,6 +2,7 @@ import { countBackups, countPartialBackups } from '../../core/backup.js'
 import { JsonParseError } from '../../core/errors.js'
 import { readJsonFile, readMode } from '../../core/json-file.js'
 import { countUnmanagedKeys, getPath, getStringAt } from '../../core/merge.js'
+import { safeUrlValue } from '../../core/url-safety.js'
 import type { Finding, KeyedStatusSection } from '../../operations/types.js'
 import type { BackupsSummary } from '../../operations/status-sections.js'
 import type { JsonObject, JsonValue } from '../../types.js'
@@ -55,7 +56,7 @@ function managedValues(data: JsonObject): Record<string, JsonValue | undefined> 
   }
   // The proxy is two env keys behind one toggle; the URL is their readable
   // representative on disk.
-  managed['proxyUrl'] = getStringAt(data, ENV_HTTPS_PROXY) ?? getStringAt(data, ENV_HTTP_PROXY)
+  managed['proxyUrl'] = safeUrlValue(getStringAt(data, ENV_HTTPS_PROXY) ?? getStringAt(data, ENV_HTTP_PROXY))
   return managed
 }
 
@@ -114,6 +115,7 @@ function toProviderStatus(record: Awaited<ReturnType<typeof loadProviders>>[numb
     if (field.path === undefined) continue
     managed[field.id] = getPath(record.data, field.path)
   }
+  managed['baseUrl'] = safeUrlValue(managed['baseUrl'])
   return {
     name: record.name,
     path: record.path,

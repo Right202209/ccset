@@ -5,6 +5,7 @@ import {
   CcsetError,
   EXIT_NOT_TTY,
   EXIT_UNKNOWN_AGENT,
+  EXIT_USAGE,
   toCcsetError,
 } from './core/errors.js'
 import { resolveHome, settingsFilePath } from './core/paths.js'
@@ -12,6 +13,8 @@ import { readSavedLocale, saveLocale } from './core/settings.js'
 import { LOCALE_ENV, resolveLocale, setLocale, t, type Locale } from './i18n/index.js'
 import type { Terminal } from './ui/terminal.js'
 import { runCommand } from './commands/run.js'
+import { scanGlobals } from './commands/globals.js'
+import { REDACTED_VALUE } from './commands/parser-options.js'
 
 const BIN_NAME = 'ccset'
 const VERSION: string = (packageJson as { version: string }).version
@@ -21,10 +24,6 @@ const INFO_FLAGS: Record<string, 'help' | 'version'> = {
   '--help': 'help',
   '-v': 'version',
   '--version': 'version',
-}
-
-interface CliOptions {
-  agent?: string
 }
 
 function buildProgram(): Command {
@@ -76,6 +75,24 @@ function resolveAgentId(requested: string | undefined): string | undefined {
     throw new CcsetError('error.unknownAgent', EXIT_UNKNOWN_AGENT, { id: '[redacted]' })
   }
   return requested
+}
+
+/**
+ * TUI options stay out of Commander's hands: an unknown option is echoed back
+ * verbatim by Commander, and that token may contain a credential pasted by
+ * mistake. The TUI accepts only --agent; everything else is a redacted usage
+ * refusal before any terminal guard or render.
+ */
+function tuiAgentOption(argv: string[]): string | undefined {
+  const scan = scanGlobals(argv)
+  if (scan.agentConflict) throw new CcsetError('cli.usage.agentConflict', EXIT_USAGE)
+  if (scan.missingValueFor !== null) {
+    throw new CcsetError('cli.usage.missingValue', EXIT_USAGE, { option: scan.missingValueFor })
+  }
+  if (scan.json || scan.rest.length > 0) {
+    throw new CcsetError('cli.usage.unknownOption', EXIT_USAGE, { option: REDACTED_VALUE })
+  }
+  return scan.agentId ?? undefined
 }
 
 /** Help and version finish before anything else, TTY guard included. */
@@ -153,7 +170,7 @@ async function settleLocale(home: string, terminal: Terminal): Promise<Settled> 
 }
 
 async function launchTui(): Promise<void> {
-  const options = buildProgram().parse(process.argv).opts<CliOptions>()
+  const agentArg = tuiAgentOption(process.argv.slice(2))
   requireTty()
   // Imported here, not at the top: command mode must never load Ink, so a
   // scripted run cannot trip over it or paint an escape sequence by accident.
@@ -178,7 +195,7 @@ async function launchTui(): Promise<void> {
   if (settled.persistFailed) {
     process.stderr.write(`${t('warn.localePersistFailed', { path: settingsFilePath(home) })}\n`)
   }
-  const agentId = resolveAgentId(options.agent ?? process.env['CCSET_AGENT'])
+  const agentId = resolveAgentId(agentArg ?? process.env['CCSET_AGENT'])
   const ctx = { home }
   // Task errors recover inside the app as a Screen on the stack; what still
   // escapes the render tree reaches main().catch, which restores nothing.

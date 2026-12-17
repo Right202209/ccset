@@ -224,6 +224,7 @@ export const zhHans: Record<string, string> = {
   'error.permission': '权限被拒绝：{path}（需要 {mode}）。',
   'error.invalidJson': '不是有效的 JSON：{path}（{position}）。',
   'error.invalidToml': '不是有效的 TOML：{path}（{position}）。',
+  'error.concurrentModification': '目标在读取后被修改，已拒绝覆盖：{path}。请重新运行以查看最新内容。',
   'error.renderedConfigInvalid': '拟议的更改会生成无效的 {format}：{path}（{position}）；未写入任何内容。',
   'error.tomlValueParent': '无法在 {key} 下添加 TOML 表，因为该键已经是一个值。',
   'error.prototypeKey': '配置键 {key} 无法安全读取或写入。',

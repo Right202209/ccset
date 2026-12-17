@@ -1,6 +1,7 @@
 import type { KeyedLine, KeyedStatusSection, StatusGlance } from '../../operations/types.js'
 import { backupsSection } from '../../operations/status-sections.js'
 import { statusGlanceActions } from '../../operations/status-glance.js'
+import { displayUrl } from '../../core/url-safety.js'
 import type { JsonValue } from '../../types.js'
 import { SWITCH_OFF, SWITCH_ON } from './constants.js'
 import { GLOBAL_FIELDS, PROVIDER_FIELDS } from './manifest.js'
@@ -67,7 +68,10 @@ type KeyedLineInput = KeyedStatusSection['lines'][number]
 function valueOf(id: string, managed: Record<string, JsonValue | undefined>): KeyedLineInput {
   const value = managed[id]
   if (value === undefined) return { labelKey: labelOf(id), valueKey: 'status.unset' }
-  return { labelKey: labelOf(id), value: String(value) }
+  return {
+    labelKey: labelOf(id),
+    value: Array.isArray(value) ? value.map(String).join(', ') : displayUrl(String(value)),
+  }
 }
 
 /** Field ids to label keys, taken from the manifest the fields are declared
@@ -102,7 +106,7 @@ function globalSection(dto: ClaudeStatusDto): KeyedStatusSection {
   const proxyUrl = managed['proxyUrl']
   lines.push({
     labelKey: 'claudeCode.field.proxyEnabled',
-    value: proxyUrl !== undefined ? String(proxyUrl) : undefined,
+    value: proxyUrl !== undefined ? displayUrl(String(proxyUrl)) : undefined,
     valueKey: proxyUrl !== undefined ? undefined : 'status.disabled',
   })
   lines.push(valueOf('model', managed))

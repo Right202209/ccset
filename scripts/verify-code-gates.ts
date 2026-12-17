@@ -4,19 +4,16 @@ import path from 'node:path'
 import ts from 'typescript'
 
 /**
- * The §7 code-quality gates of `Important Documentation.md`, executed instead
- * of remembered: files <= 300 lines, functions <= 50 non-blank lines,
- * cyclomatic complexity <= 10 per function. Line counts measure every file;
- * the function rules read the TypeScript AST, so JSX and arrow bodies count.
+ * Executable code-quality gates: files <= 300 lines, functions <= 50 non-blank
+ * lines, cyclomatic complexity <= 10 per function. Line counts measure every
+ * file; the function rules read the TypeScript AST, so JSX and arrow bodies
+ * count.
  *
- * The functions over the limit today predate this gate and live in files this
- * change did not touch -- the register's rule is "enforced on every file
- * touched". They are listed in BASELINE, the ratchet that keeps the debt
- * visible instead of forgotten: every entry must still match a live violation,
- * so fixing one forces the entry's removal, and a new violation with no entry
- * fails the gate. The walk covers the CLI (`src/`, `scripts/`) and the website
- * (`pages/`); the site's own toolchain types it separately, but the gates need
- * no site dependencies -- the TypeScript AST parser is already there.
+ * Pre-existing functions over the limit are listed in BASELINE, the ratchet
+ * that keeps the debt visible instead of forgotten: every entry must still
+ * match a live violation, so fixing one forces the entry's removal, and a new
+ * violation with no entry fails the gate. The walk covers `src/` and
+ * `scripts/`.
  */
 
 const MAX_FILE_LINES = 300
@@ -140,7 +137,7 @@ function checkFile(file: string): Violation[] {
 }
 
 function main(): void {
-  const files = [...walk('src'), ...walk('scripts'), ...walk('pages')]
+  const files = [...walk('src'), ...walk('scripts')]
   assert.ok(files.length > 50, `the walk found only ${files.length} files`)
   const found: Violation[] = files.flatMap((file) => checkFile(file))
   const used = new Set<string>()

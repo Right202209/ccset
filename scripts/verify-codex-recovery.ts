@@ -1,5 +1,8 @@
 import {
+  verifyActivationCredentialSourceRefusal,
+  verifyActivationRechecksCredentialSource,
   verifyAdoptionNameConflict,
+  verifyEffectiveRouteParity,
   verifyKeyringActivationRefusal,
   verifyMissingProfileTitles,
 } from './verify-codex-activation-safety.js'
@@ -15,6 +18,8 @@ import { loadProviders, saveProvider } from '../src/agents/codex/providers.js'
 import { authProfilePath, codexAuthPath, codexConfigPath } from '../src/agents/codex/paths.js'
 import { readTomlObject } from '../src/core/toml/index.js'
 import type { ActionResult, Ctx, FormValues, JsonObject } from '../src/types.js'
+import { verifyCodexActivationRollback } from './verify-codex-rollback.js'
+import { verifyCodexRemovalLifecycle } from './verify-codex-removal.js'
 
 /**
  * How a save and a switch fail. Recovery is where the review pass found the
@@ -248,8 +253,13 @@ export async function verifyCodexRecovery(home: string): Promise<void> {
   await verifyKeyringActivationRefusal(home)
   await verifyFreshRecoveryIsScoped(home)
   await verifyRunSaveConfirmCompletes(home)
+  await verifyActivationCredentialSourceRefusal(home)
+  await verifyActivationRechecksCredentialSource(home)
+  await verifyEffectiveRouteParity(home)
   await verifyCredentialSourceConflictIsRefused(home)
   await verifyUnreadableProfileIsRefused(home)
   await verifyRoutingIsRestoredWhenTheMoveFails(home)
   await verifyAdoptedProfileCanBeRestored(home)
+  await verifyCodexActivationRollback(home)
+  await verifyCodexRemovalLifecycle(home)
 }

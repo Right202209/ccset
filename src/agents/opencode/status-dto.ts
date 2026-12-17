@@ -3,6 +3,7 @@ import { readConfigFile } from '../../core/config-file.js'
 import { JsonParseError } from '../../core/errors.js'
 import { fileExists, isPlainObject, readMode } from '../../core/json-file.js'
 import { countUnmanagedKeys, getPath } from '../../core/merge.js'
+import { displayUrl, safeUrlValue } from '../../core/url-safety.js'
 import type { Finding, KeyedStatusSection, StatusGlance } from '../../operations/types.js'
 import { backupsSection, type BackupsSummary } from '../../operations/status-sections.js'
 import { statusGlanceActions } from '../../operations/status-glance.js'
@@ -12,7 +13,6 @@ import {
   MANAGED_GLOBAL_PATHS,
   providerApiKeyPath,
   providerBaseUrlPath,
-  providerModelsPath,
   providerNamePath,
   providerNpmPath,
   SECRET_FIELD_IDS,
@@ -78,8 +78,8 @@ function toProviderStatus(data: JsonObject, record: ProviderRecord): OpencodePro
   const managed: Record<string, JsonValue | undefined> = {
     displayName: getPath(data, providerNamePath(record.id)),
     npm: getPath(data, providerNpmPath(record.id)),
-    baseUrl: getPath(data, providerBaseUrlPath(record.id)),
-    models: getPath(data, providerModelsPath(record.id)),
+    baseUrl: safeUrlValue(getPath(data, providerBaseUrlPath(record.id))),
+    models: record.models,
   }
   return {
     id: record.id,
@@ -164,13 +164,15 @@ function lineOf(id: string, labelKey: string, managed: Record<string, JsonValue 
   if (value === undefined) return { labelKey, valueKey: 'status.unset' }
   return {
     labelKey,
-    value: Array.isArray(value) ? value.join(', ') : String(value),
+    value: Array.isArray(value) ? value.join(', ') : displayUrl(String(value)),
   }
 }
 
 function modelLine(managed: Record<string, JsonValue | undefined>): Line {
   const models = managed['models']
-  const ids = isPlainObject(models) ? Object.keys(models).sort() : []
+  const ids = Array.isArray(models)
+    ? models.map((model) => String(model))
+    : isPlainObject(models) ? Object.keys(models).sort() : []
   return ids.length === 0
     ? { labelKey: 'opencode.field.models', valueKey: 'status.unset' }
     : { labelKey: 'opencode.field.models', value: ids.join(', ') }

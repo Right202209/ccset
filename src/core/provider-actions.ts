@@ -1,4 +1,5 @@
 import type { ActionResult, ListItem, MessageTone, StatusLine } from '../types.js'
+import { PartialCommitError, toCcsetError } from './errors.js'
 import { t } from '../i18n/index.js'
 import type { RemovalReport } from './remove.js'
 
@@ -131,7 +132,15 @@ export interface ProviderManageInput {
  */
 async function runDelete(input: ProviderManageInput): Promise<ActionResult> {
   const report = await input.remove()
-  if (input.ignored) await input.setIgnored(false)
+  if (input.ignored) {
+    try {
+      await input.setIgnored(false)
+    } catch (err) {
+      const committed = report.targets.filter((target) => target.changed)
+      if (committed.length > 0) throw new PartialCommitError(committed, toCcsetError(err))
+      throw err
+    }
+  }
   return removedMessage(t('write.providerDeleted'), report)
 }
 

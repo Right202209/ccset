@@ -1,4 +1,4 @@
-import { refuseHomeMismatch } from './preconditions.js'
+import { refuseHomeMismatch, refuseOverridingCredentialSource } from './preconditions.js'
 import { configFile, readConfigFile, type LoadedConfig } from '../../core/config-file.js'
 import { validateBaseUrl } from '../../core/validate.js'
 import { ValidationError } from '../../core/errors.js'
@@ -8,7 +8,6 @@ import { applyPlan, planTargets, readPatchBase } from '../../operations/commit.j
 import type { Finding, OperationRequest, OperationResult } from '../../operations/types.js'
 import type { Ctx, ConfigFile, JsonObject } from '../../types.js'
 import { keyringInUseIn, authProfileWrites } from './auth.js'
-import { refuseOverridingCredentialSource } from './providers.js'
 import {
   AUTH_API_KEY,
   REQUIRES_OPENAI_AUTH,

@@ -74,7 +74,8 @@ async function verifyStatus(home: string): Promise<void> {
   assert.equal(renderedData.includes(token), false)
   assert.equal(renderedData.includes(maskSecret(token)), true)
   assert.equal(renderedData.includes(activationCommand(completePath)), true)
-  assert.equal(renderedData.includes(longBaseUrl), true)
+  assert.equal(renderedData.includes(longBaseUrl), false, 'Status leaked the full Base URL path')
+  assert.equal(renderedData.includes('https://provider.example/…'), true, 'Status lost the safe Base URL origin')
   for (const filePath of [completePath, incompletePath, malformedPath]) {
     assert.equal(renderedData.includes(filePath), true)
   }

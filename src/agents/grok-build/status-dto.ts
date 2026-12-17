@@ -3,6 +3,7 @@ import { readConfigFile } from '../../core/config-file.js'
 import { ConfigParseError } from '../../core/errors.js'
 import { fileExists, readMode } from '../../core/json-file.js'
 import { countUnmanagedKeys, getPath } from '../../core/merge.js'
+import { displayUrl, safeUrlValue } from '../../core/url-safety.js'
 import type { Finding, KeyedStatusSection, StatusGlance } from '../../operations/types.js'
 import { backupsSection, type BackupsSummary } from '../../operations/status-sections.js'
 import { statusGlanceActions } from '../../operations/status-glance.js'
@@ -113,7 +114,7 @@ function providerStatus(data: JsonObject, record: ProviderRecord): GrokProviderS
     id: record.id,
     managed: {
       model: getPath(data, providerKeyPath(record.id, PROVIDER_KEYS.model)),
-      baseUrl: getPath(data, providerKeyPath(record.id, PROVIDER_KEYS.baseUrl)),
+      baseUrl: safeUrlValue(getPath(data, providerKeyPath(record.id, PROVIDER_KEYS.baseUrl))),
       name: getPath(data, providerKeyPath(record.id, PROVIDER_KEYS.name)),
       apiBackend: getPath(data, providerKeyPath(record.id, PROVIDER_KEYS.apiBackend)),
     },
@@ -154,7 +155,9 @@ function lineOf(labelKey: string, value: unknown): Line {
   if (value === undefined) return { labelKey, valueKey: 'status.unset' }
   return {
     labelKey,
-    value: Array.isArray(value) ? value.map((item) => String(item)).join(', ') : String(value),
+    value: Array.isArray(value)
+      ? value.map((item) => String(item)).join(', ')
+      : displayUrl(String(value)),
   }
 }
 

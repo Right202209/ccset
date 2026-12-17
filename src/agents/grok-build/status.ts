@@ -5,6 +5,7 @@ import { ConfigParseError } from '../../core/errors.js'
 import { fileExists, readMode } from '../../core/json-file.js'
 import { maskSecret } from '../../core/mask.js'
 import { countUnmanagedKeys } from '../../core/merge.js'
+import { displayUrl } from '../../core/url-safety.js'
 import { t } from '../../i18n/index.js'
 import { MANAGED_GLOBAL_PATHS } from './manifest.js'
 import { authPath, backupsDir, configFile } from './paths.js'
@@ -60,7 +61,7 @@ async function configSection(ctx: Ctx): Promise<StatusSection> {
 
 function providerSection(record: ProviderRecord): StatusSection {
   const lines: StatusLine[] = [
-    { label: t('field.baseUrl'), value: blankAsUnset(record.baseUrl) },
+    { label: t('field.baseUrl'), value: blankAsUnset(displayUrl(record.baseUrl)) },
     { label: t('grokBuild.field.modelId'), value: blankAsUnset(record.modelId) },
     { label: t('grokBuild.field.apiBackend'), value: blankAsUnset(record.apiBackend) },
     { label: t('grokBuild.field.apiKey'), value: blankAsUnset(maskSecret(record.apiKey)) },

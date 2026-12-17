@@ -8,10 +8,11 @@ import { applyPlan, MODE_AFTER_WRITE, planTargets, type WriteTarget } from '../.
 import type { OperationRequest, OperationResult, TargetRecord } from '../../operations/types.js'
 import type { Ctx, ConfigFile } from '../../types.js'
 import { makeKeyNameValidator } from '../../core/validate.js'
-import { activateAuthProfile, adoptLiveAuth, planAdoptedRouting, loadAuthState, type AuthState } from './auth.js'
+import { activateAuthProfile, adoptLiveAuth, loadAuthState, type AuthState } from './auth.js'
 import { MODEL_PATH, MODEL_PROVIDER_PATH } from './manifest.js'
 import { authProfilePath, backupsDir, codexAuthPath, launchCommand } from './paths.js'
 import { codexConfigFile } from './global.js'
+import { planAdoptedRouting } from './routing.js'
 
 /**
  * Codex's provider use over the Non-interactive seam: routing first, then the

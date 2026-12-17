@@ -4,6 +4,7 @@ import type { Ctx } from '../src/types.js'
 import '../src/registry.js'
 import { t } from '../src/i18n/index.js'
 import { settingsFilePath } from '../src/core/paths.js'
+import { PartialCommitError } from '../src/core/errors.js'
 import { readIgnoredProviders, readSettings, saveLocale, setProviderIgnored } from '../src/core/settings.js'
 import { providerSettingsPath } from '../src/agents/claude-code/paths.js'
 import { loadProviders as loadClaudeProviders, removeProvider as removeClaude } from '../src/agents/claude-code/providers.js'
@@ -211,6 +212,56 @@ async function verifyTestListSkipsIgnored(ctx: Ctx): Promise<void> {
   assert.deepEqual(items.map((item) => item.id), [OTHER], 'the probe still offers the ignored provider')
 }
 
+async function verifyDeleteReportsIgnoreFailure(home: string): Promise<void> {
+  const ctx: Ctx = { home }
+  const target = acmeFile(home)
+  await write(target, CLAUDE_DOC)
+  await setProviderIgnored(home, 'claude-code', ACME, true)
+  const list = listOf(await openClaudeList(ctx, true), 'the revealed list')
+  const manage = listOf(await itemById(list, ACME).run(), 'the provider screen')
+  const confirm = await itemById(manage, 'delete').run()
+  assert.equal(confirm.kind, 'confirm')
+  if (confirm.kind !== 'confirm') return
+
+  const settings = settingsFilePath(home)
+  const original = fs.rename
+  const descriptor = Object.getOwnPropertyDescriptor(fs, 'rename')
+  Object.defineProperty(fs, 'rename', {
+    configurable: true,
+    writable: true,
+    value: async (source: Parameters<typeof fs.rename>[0], destination: Parameters<typeof fs.rename>[1]) => {
+      if (destination === settings) throw Object.assign(new Error('injected failure'), { code: 'EIO' })
+      return Reflect.apply(original, fs, [source, destination])
+    },
+  })
+  let failure: unknown
+  try {
+    await assert.rejects(
+      () => confirm.confirm(),
+      (err: unknown) => {
+        failure = err
+        return err instanceof PartialCommitError
+      },
+      'an ignore-note failure hid the completed deletion',
+    )
+  } finally {
+    if (descriptor !== undefined) Object.defineProperty(fs, 'rename', descriptor)
+    else Reflect.deleteProperty(fs, 'rename')
+  }
+  const partial = failure as PartialCommitError
+  assert.equal(partial.cause.messageKey, 'error.io')
+  assert.ok(
+    partial.committed.some((record) => record.path === target && record.changed),
+    'the deleted provider was omitted from the partial report',
+  )
+  assert.equal(await exists(target), false, 'the provider file survived')
+  assert.deepEqual(await readIgnoredProviders(home, 'claude-code'), [ACME], 'the failed note write cleared the ignore')
+
+  const retry = await confirm.confirm()
+  assert.equal(retry.kind, 'message', 'the retry did not finish')
+  assert.deepEqual(await readIgnoredProviders(home, 'claude-code'), [], 'the retry did not clear the ignore note')
+}
+
 async function main(): Promise<void> {
   await withHome('provider-claude', async (home) => {
     const ctx: Ctx = { home }
@@ -231,6 +282,7 @@ async function main(): Promise<void> {
     await verifyCodexRemoval(home)
     await verifyCodexRefusesWhileRouted(home)
   })
+  await withHome('provider-delete-note', verifyDeleteReportsIgnoreFailure)
   await withHome('provider-lists', verifyOtherAgentsIgnoreAndDelete)
   await withHome('provider-delete-landing', verifyDeleteReturnsToTheList)
   await withHome('provider-edit-reread', (home) => verifyClaudeEditReadsTheFileAgain({ home }))

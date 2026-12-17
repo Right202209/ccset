@@ -5,6 +5,7 @@ import { JsonParseError } from '../../core/errors.js'
 import { fileExists, readMode } from '../../core/json-file.js'
 import { maskSecret } from '../../core/mask.js'
 import { countUnmanagedKeys } from '../../core/merge.js'
+import { displayUrl } from '../../core/url-safety.js'
 import { t } from '../../i18n/index.js'
 import { MANAGED_SETTINGS_PATHS } from './manifest.js'
 import { authPath, backupsDir, modelsFile, settingsFile } from './paths.js'
@@ -57,7 +58,7 @@ async function settingsSection(ctx: Ctx): Promise<StatusSection> {
 
 function providerSection(record: ProviderRecord): StatusSection {
   const lines: StatusLine[] = [
-    { label: t('field.baseUrl'), value: blankAsUnset(record.baseUrl) },
+    { label: t('field.baseUrl'), value: blankAsUnset(displayUrl(record.baseUrl)) },
     { label: t('pi.field.api'), value: blankAsUnset(record.api) },
     { label: t('pi.field.apiKey'), value: blankAsUnset(maskSecret(record.apiKey)) },
     { label: t('pi.field.models'), value: blankAsUnset(record.models.join(', ')) },

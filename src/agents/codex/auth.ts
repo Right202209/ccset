@@ -3,14 +3,22 @@ import type { Ctx, JsonObject } from '../../types.js'
 import { backupFile } from '../../core/backup.js'
 import { configFile, readConfigFile } from '../../core/config-file.js'
 import { copyFileExclusive } from '../../core/create-file.js'
-import { ConfigParseError, ValidationError, isNotFound, wrapFsError } from '../../core/errors.js'
-import { isPlainObject, readMode, writeTextAtomic } from '../../core/json-file.js'
+import {
+  ConfigParseError,
+  PartialCommitError,
+  ValidationError,
+  isNotFound,
+  toCcsetError,
+  wrapFsError,
+} from '../../core/errors.js'
+import { readMode, writeTextAtomic } from '../../core/json-file.js'
 import { getPath, type ManagedWrite } from '../../core/merge.js'
-import { commitOne, type PlanInput } from '../../operations/commit.js'
+import { commitOne } from '../../operations/commit.js'
 import { listNamedFiles } from '../../core/paths.js'
 import { jsonToText } from '../../core/values.js'
 import { AUTH_API_KEY, AUTH_MODE_API_KEY, AUTH_MODE_KEY, AUTH_STORE_KEY, AUTH_STORE_KEYRING } from './constants.js'
-import { adoptedRoutingPath, authProfileName, authProfilePath, backupsDir, codexAuthPath, codexDir } from './paths.js'
+import { authProfileName, authProfilePath, backupsDir, codexAuthPath, codexDir } from './paths.js'
+import { clearAdoptedRouting } from './routing.js'
 
 /**
  * Codex keeps the credential in `auth.json`, not in config.toml, and reads it
@@ -221,55 +229,25 @@ export async function activateAuthProfile(
  * says so and Clear ccset backups exists.
  */
 export async function removeAuthProfile(ctx: Ctx, name: string): Promise<boolean> {
+  const target = authProfilePath(ctx.home, name)
+  const mode = await readMode(target)
+  let removed = false
   try {
-    await fs.unlink(authProfilePath(ctx.home, name))
-    return true
+    await fs.unlink(target)
+    removed = true
   } catch (err) {
-    if (isNotFound(err)) return false
-    throw wrapFsError(err, authProfilePath(ctx.home, name), 'rw')
+    if (!isNotFound(err)) throw wrapFsError(err, target, 'rw')
   }
-}
-
-/**
- * The promise the adopt screen makes -- "keep it as a switchable profile" --
- * needs the routing the login was live under, because restoring the credential
- * without restoring `model_provider` would pair the old key with the new
- * endpoint. The record is ccset's own file: Codex never scans the directory,
- * and a profile without a record restores to Codex's default routing.
- */
-export type AdoptedRouting = Record<string, string | null>
-
-const ADOPTED_ROUTING_VERSION = 1
-
-export async function loadAdoptedRouting(ctx: Ctx): Promise<AdoptedRouting> {
-  const file = configFile(adoptedRoutingPath(ctx.home), 'json')
-  const loaded = await readConfigFile(file)
-  const routing = loaded.data['routing']
-  if (!isPlainObject(routing)) return {}
-  const known: AdoptedRouting = {}
-  for (const [name, value] of Object.entries(routing)) {
-    known[name] = typeof value === 'string' && value.length > 0 ? value : null
+  try {
+    await clearAdoptedRouting(ctx, name)
+  } catch (err) {
+    if (removed) {
+      throw new PartialCommitError(
+        [{ path: target, mode, backupPath: null, changed: true }],
+        toCcsetError(err),
+      )
+    }
+    throw err
   }
-  return known
-}
-
-export async function planAdoptedRouting(
-  ctx: Ctx,
-  name: string,
-  routeTo: string | null,
-): Promise<PlanInput> {
-  const file = configFile(adoptedRoutingPath(ctx.home), 'json')
-  return {
-    file,
-    base: await readConfigFile(file),
-    writes: [
-      { path: ['version'], value: ADOPTED_ROUTING_VERSION },
-      { path: ['routing', name], value: routeTo },
-    ],
-    backupsDir: backupsDir(ctx.home),
-  }
-}
-
-export async function saveAdoptedRouting(ctx: Ctx, name: string, routeTo: string | null): Promise<void> {
-  await commitOne(await planAdoptedRouting(ctx, name, routeTo))
+  return removed
 }

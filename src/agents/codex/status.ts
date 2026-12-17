@@ -5,6 +5,7 @@ import { ConfigParseError } from '../../core/errors.js'
 import { readMode } from '../../core/json-file.js'
 import { maskSecret } from '../../core/mask.js'
 import { countUnmanagedKeys, getPath } from '../../core/merge.js'
+import { displayUrl } from '../../core/url-safety.js'
 import { jsonToText } from '../../core/values.js'
 import { t } from '../../i18n/index.js'
 import { loadAuthState, type AuthState } from './auth.js'
@@ -71,7 +72,7 @@ async function globalSection(ctx: Ctx): Promise<StatusSection> {
 
 function providerSection(record: ProviderRecord): StatusSection {
   const lines: StatusLine[] = [
-    { label: t('field.baseUrl'), value: blankAsUnset(record.baseUrl) },
+    { label: t('field.baseUrl'), value: blankAsUnset(displayUrl(record.baseUrl)) },
     { label: t('codex.field.wireApi'), value: blankAsUnset(record.wireApi) },
     {
       label: t('codex.field.requiresOpenaiAuth'),

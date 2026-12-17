@@ -1,6 +1,7 @@
 import type { KeyedLine, KeyedStatusSection, StatusGlance } from '../../operations/types.js'
 import { backupsSection } from '../../operations/status-sections.js'
 import { statusGlanceActions } from '../../operations/status-glance.js'
+import { displayUrl } from '../../core/url-safety.js'
 import type { JsonValue } from '../../types.js'
 import { codexStatusFindings, type CodexAuthStatus, type CodexProviderStatus, type CodexProfileStatus, type CodexStatusDto } from './status-dto.js'
 
@@ -15,7 +16,7 @@ type Line = KeyedStatusSection['lines'][number]
 function lineOf(id: string, labelKey: string, managed: Record<string, JsonValue | undefined>): Line {
   const value = managed[id]
   if (value === undefined) return { labelKey, valueKey: 'status.unset' }
-  return { labelKey, value: String(value) }
+  return { labelKey, value: displayUrl(String(value)) }
 }
 
 function globalSection(dto: CodexStatusDto): KeyedStatusSection {
@@ -52,7 +53,7 @@ function providerSection(provider: CodexProviderStatus): KeyedStatusSection {
   }
   lines.push(
     provider.baseUrl.length > 0
-      ? { labelKey: 'field.baseUrl', value: provider.baseUrl }
+      ? { labelKey: 'field.baseUrl', value: displayUrl(provider.baseUrl) }
       : { labelKey: 'field.baseUrl', valueKey: 'status.unset' },
   )
   lines.push(

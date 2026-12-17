@@ -5,6 +5,7 @@ import { JsonParseError } from '../../core/errors.js'
 import { fileExists, readMode } from '../../core/json-file.js'
 import { maskSecret } from '../../core/mask.js'
 import { countUnmanagedKeys } from '../../core/merge.js'
+import { displayUrl } from '../../core/url-safety.js'
 import { t } from '../../i18n/index.js'
 import { seedGlobalFromDisk } from './global.js'
 import { MANAGED_GLOBAL_PATHS } from './manifest.js'
@@ -62,7 +63,7 @@ async function globalSection(ctx: Ctx): Promise<StatusSection> {
 
 function providerSection(record: ProviderRecord): StatusSection {
   const lines: StatusLine[] = [
-    { label: t('field.baseUrl'), value: blankAsUnset(record.baseUrl) },
+    { label: t('field.baseUrl'), value: blankAsUnset(displayUrl(record.baseUrl)) },
     { label: t('opencode.field.apiKey'), value: blankAsUnset(maskSecret(record.apiKey)) },
     { label: t('opencode.field.npm'), value: blankAsUnset(record.npm) },
     { label: t('opencode.field.models'), value: blankAsUnset(record.models.join(', ')) },

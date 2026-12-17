@@ -190,8 +190,6 @@ async function verifyInstalledBundle(install: string, packagePath: string): Prom
 async function verifyWorkflowSecurity(): Promise<void> {
   const workflowFiles = [
     '.github/workflows/ci.yml',
-    '.github/workflows/deploy-pages.yml',
-    '.github/workflows/pages-ci.yml',
     '.github/workflows/publish.yml',
   ]
   for (const file of workflowFiles) {
@@ -200,11 +198,6 @@ async function verifyWorkflowSecurity(): Promise<void> {
       assert.match(line, /@[0-9a-f]{40}(?:\s|$)/, `${file} has an unpinned action: ${line}`)
     }
   }
-  const deploy = await fs.readFile('.github/workflows/deploy-pages.yml', 'utf8')
-  assert.match(deploy, /^permissions: \{\}/m)
-  assert.match(deploy, /persist-credentials: false/)
-  assert.match(deploy, /pages: write/)
-  assert.match(deploy, /id-token: write/)
   const publish = await fs.readFile('.github/workflows/publish.yml', 'utf8')
   verifyPublishWorkflow(publish)
 }

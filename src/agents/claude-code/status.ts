@@ -2,6 +2,7 @@ import type { Ctx, JsonObject, StatusLine, StatusSection } from '../../types.js'
 import { backupStatusSection } from '../../core/backup.js'
 import { JsonParseError } from '../../core/errors.js'
 import { readJsonFile, readMode } from '../../core/json-file.js'
+import { displayUrl } from '../../core/url-safety.js'
 import { maskSecret } from '../../core/mask.js'
 import { countUnmanagedKeys } from '../../core/merge.js'
 import { backupsDir, globalSettingsPath } from './paths.js'
@@ -45,7 +46,7 @@ function globalLines(data: JsonObject): StatusLine[] {
   return [
     {
       label: t('claudeCode.field.proxyEnabled'),
-      value: values['proxyEnabled'] === true ? proxy : t('status.disabled'),
+      value: values['proxyEnabled'] === true ? displayUrl(proxy) : t('status.disabled'),
     },
     { label: t('field.globalModel'), value: blankAsUnset(String(values['model'] ?? '')) },
     {
@@ -112,7 +113,7 @@ function providerSection(record: ProviderRecord): StatusSection {
     })
     return { title: t('status.providerTitle', { name: record.name }), lines }
   }
-  lines.push({ label: t('field.baseUrl'), value: blankAsUnset(record.baseUrl) })
+  lines.push({ label: t('field.baseUrl'), value: blankAsUnset(displayUrl(record.baseUrl)) })
   lines.push({ label: t('field.providerModel'), value: blankAsUnset(record.model) })
   lines.push({ label: t('field.token'), value: blankAsUnset(maskSecret(record.token)) })
   lines.push({ label: t('status.command'), value: record.command })

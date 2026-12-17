@@ -15,9 +15,7 @@ import { t } from '../../i18n/index.js'
 import { openActivate, openRestore } from './activate.js'
 import {
   listAuthProfiles,
-  loadAdoptedRouting,
   removeAuthProfile,
-  type AdoptedRouting,
   type AuthProfile,
 } from './auth.js'
 import { codexConfigFile } from './global.js'
@@ -30,6 +28,7 @@ import {
   type ProviderList,
   type ProviderRecord,
 } from './providers.js'
+import { loadAdoptedRouting, type AdoptedRouting } from './routing.js'
 
 /**
  * The two provider Screens: the list, and one provider's own Screen where it is

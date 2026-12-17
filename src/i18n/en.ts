@@ -224,6 +224,8 @@ export const en: Record<string, string> = {
   'error.permission': 'Permission denied: {path} (needs {mode}).',
   'error.invalidJson': 'Not valid JSON: {path} ({position}).',
   'error.invalidToml': 'Not valid TOML: {path} ({position}).',
+  'error.concurrentModification':
+    'Target changed after it was read; refusing to overwrite: {path}. Re-run to see the new contents.',
   'error.renderedConfigInvalid': 'The proposed update produces invalid {format} at {path} ({position}); nothing was written.',
   'error.tomlValueParent': 'Cannot add a TOML table below {key} because that key is already a value.',
   'error.prototypeKey': 'The configuration key {key} cannot be read or written safely.',

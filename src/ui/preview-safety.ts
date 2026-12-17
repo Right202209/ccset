@@ -1,4 +1,5 @@
 import { t } from '../i18n/index.js'
+import { displayUrl } from '../core/url-safety.js'
 import type { KeyedLine } from '../operations/types.js'
 import type { StatusLine } from '../types.js'
 
@@ -31,13 +32,7 @@ function safeLineValue(label: string, value: string, valueKey?: string): string 
 
 function safeUrlValue(value: string): string {
   if (value.length === 0 || ABSENT_KEYS.some((key) => value === t(key))) return value
-  try {
-    const url = new URL(value.startsWith('//') ? `https:${value}` : value)
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return t('side.urlOmitted')
-    return url.pathname === '/' ? url.origin : `${url.origin}/…`
-  } catch {
-    return t('side.urlOmitted')
-  }
+  return displayUrl(value)
 }
 
 function isSensitiveLabel(label: string): boolean {

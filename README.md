@@ -6,7 +6,7 @@ Configure and select API providers for Claude Code, opencode, Codex CLI, pi, and
 npx @droite/ccset
 ```
 
-[简体中文](README.zh-CN.md) · [Documentation](https://right202209.github.io/ccset/)
+[简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md)
 
 ## Demo
 
@@ -50,9 +50,7 @@ ccset claude-code status --json
 ccset opencode global set --model example/model --dry-run
 ```
 
-Scripts name the Agent positionally, with `--agent`, or through `CCSET_AGENT`. `set` patches supplied fields; `--unset` removes a field. Status is read-only; dry-run creates no writes or backups. Supply keys through a secret store's **`CCSET_TOKEN`** or explicit **`--token-stdin`**, never argv.
-
-The [CLI guide](docs/user-guide.md#cli) and [command contract](docs/milestone-3-non-interactive.md) cover options, JSON, refusals, and exit codes.
+Scripts name the Agent positionally, with `--agent`, or through `CCSET_AGENT`. `set` patches supplied fields; `--unset` removes a field. Status is read-only; dry-run creates no writes or backups. Supply keys through a secret store's **`CCSET_TOKEN`** or explicit **`--token-stdin`**, never argv. Run `ccset --help` for commands and options.
 
 ## File safety
 
@@ -61,10 +59,10 @@ The [CLI guide](docs/user-guide.md#cli) and [command contract](docs/milestone-3-
 - TUI secret fields are masked; managed credential fields are omitted from command output. **Files and backups may contain plaintext credentials.** Up to ten backups per file remain until **Status → Clear ccset backups**.
 - Provider deletion/ignore are confirmed TUI actions. Deletion removes the whole named file/block; ignoring changes only ccset's list preference.
 
-Editing is local. Claude Code's optional Test connection confirms the host, refuses redirects, and discards response bodies; `run` starts Claude Code, which makes its own requests. Per-file atomicity does not protect concurrent writers. [Current safety follow-ups](review.md) and [the user guide](docs/user-guide.md#what-it-will-not-do-to-your-files) document limits.
+Editing is local. Claude Code's optional Test connection confirms the host, refuses redirects, and discards response bodies; `run` starts Claude Code, which makes its own requests. Per-file atomicity and optimistic change checks do not eliminate concurrent-writer races, cross-file transactions, or fsync durability limits.
 
 ## Project guides
 
 macOS/Linux are supported; WSL and Windows Terminal/PowerShell are best effort; `cmd.exe` is unsupported. Windows ACLs are not managed. Only the latest npm release is supported.
 
-[User guide](docs/user-guide.md) · [Support](SUPPORT.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Verification](docs/verification.md) · [Adding an Agent](docs/adding-an-agent.md) · [MIT](LICENSE)
+[Changelog](CHANGELOG.md) · [Support](SUPPORT.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)

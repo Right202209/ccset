@@ -1,24 +1,22 @@
-import { checkActivation, profileRoute } from './preconditions.js'
-import { readConfigFile } from '../../core/config-file.js'
-import { codexConfigFile } from './global.js'
+import { activationRoute } from './preconditions.js'
 import type { ActionResult, Ctx, FieldSpec, FormValues, WriteReport } from '../../types.js'
 import { makeKeyNameValidator } from '../../core/validate.js'
-import { PartialCommitError, toCcsetError } from '../../core/errors.js'
+import { toCcsetError } from '../../core/errors.js'
 import { readMode } from '../../core/json-file.js'
-import type { TargetRecord } from '../../operations/types.js'
 import { textOrUndefined } from '../../core/values.js'
 import { t } from '../../i18n/index.js'
 import {
   activateAuthProfile,
-  loadAdoptedRouting,
+  adoptLiveAuth,
   loadAuthState,
-  saveAdoptedRouting,
   stageAuthProfile,
   type AuthState,
 } from './auth.js'
-import { currentModelProvider, restoreModelProvider, saveModelProvider } from './global.js'
+import { undoActivation } from './activation-recovery.js'
+import { currentModelProvider, saveModelProvider } from './global.js'
 import { adoptedRoutingPath, launchCommand } from './paths.js'
 import { loadProviders } from './providers.js'
+import { saveAdoptedRouting } from './routing.js'
 
 /** Switching pairs the Provider routing with its saved credential. */
 
@@ -52,52 +50,37 @@ function adoptField(auth: AuthState): FieldSpec {
   }
 }
 
-/**
- * A failed credential move puts the routing back the way it found it, so the
- * routing/credential pairing never splits: without this, a sidecar that
- * vanished while the confirmation was open would leave Codex pointed at the
- * new endpoint with the old key. A restore that itself fails is reported as
- * the partial commit it is, naming the routing that is still in place.
- */
-async function undoRouting(
-  ctx: Ctx,
-  routing: WriteReport,
-  previous: string,
-  err: unknown,
-): Promise<unknown> {
-  try {
-    await restoreModelProvider(ctx, previous)
-  } catch (rollbackErr) {
-    const committed: TargetRecord[] = [
-      {
-        path: routing.path,
-        mode: await readMode(routing.path),
-        backupPath: routing.backupPath,
-        changed: true,
-      },
-    ]
-    return new PartialCommitError(committed, toCcsetError(err), toCcsetError(rollbackErr))
-  }
-  return err
+function routedNote(routeTo: string | undefined): string {
+  return routeTo === undefined
+    ? t('codex.write.routedRemoved')
+    : t('codex.write.routed', { id: routeTo })
+}
+
+function switchRoutingLine(routeTo: string | undefined): string {
+  return routeTo === undefined
+    ? t('codex.confirm.restoreRoutingUnset')
+    : t('codex.confirm.switchRouting', { id: routeTo })
 }
 
 async function runActivate(ctx: Ctx, id: string, adoptAs: string | null): Promise<WriteReport> {
   // Stage the source before anything moves: a sidecar that will not parse, or
   // that vanished while the confirmation was open, fails here with the routing
   // still pointing where it was.
-  await checkActivation(ctx)
+  const routeTo = await activationRoute(ctx, id)
   await stageAuthProfile(ctx, id)
   const previous = await currentModelProvider(ctx)
-  const routing = await saveModelProvider(ctx, id)
+  const routing = await saveModelProvider(ctx, routeTo)
+  let adoptedPath: string | null = null
   let report
   try {
-    report = await activateAuthProfile(ctx, id, adoptAs)
+    if (adoptAs !== null) adoptedPath = await adoptLiveAuth(ctx, adoptAs)
+    report = await activateAuthProfile(ctx, id)
   } catch (err) {
-    throw await undoRouting(ctx, routing, previous, err)
+    throw await undoActivation(ctx, { name: id, routing, previous, adoptedPath, error: err })
   }
   const notes = [
     t('codex.write.authSwitched', { path: report.authPath }),
-    t('codex.write.routed', { id }),
+    routedNote(routeTo),
   ]
   if (adoptAs !== null) {
     // The adoption promised a switchable profile; remembering the routing is
@@ -108,8 +91,8 @@ async function runActivate(ctx: Ctx, id: string, adoptAs: string | null): Promis
       notes.push(t('codex.write.routingNoteFailed', { path: adoptedRoutingPath(ctx.home) }))
     }
   }
-  if (report.adoptedPath !== null) {
-    notes.push(t('codex.write.adopted', { path: report.adoptedPath }))
+  if (adoptedPath !== null) {
+    notes.push(t('codex.write.adopted', { path: adoptedPath }))
   }
   if (report.backupPath !== null) {
     notes.push(t('codex.write.authBackup', { path: report.backupPath }))
@@ -129,15 +112,27 @@ function messageScreen(title: string, lines: string[]): ActionResult {
   return { kind: 'message', title, lines, tone: 'error' }
 }
 
+function failureScreen(err: unknown): ActionResult {
+  const error = toCcsetError(err)
+  return messageScreen(t('error.screenTitle'), [t(error.messageKey, error.params)])
+}
+
+interface ActivationTarget {
+  id: string
+  auth: AuthState
+  routeTo: string | undefined
+}
+
 /** The plain case: nothing would be lost, so one confirmation is enough. */
-function activateConfirm(ctx: Ctx, id: string, auth: AuthState): ActionResult {
+function activateConfirm(ctx: Ctx, target: ActivationTarget): ActionResult {
+  const { id, auth, routeTo } = target
   const busy = t('codex.busy.switching', { id })
   return {
     kind: 'confirm',
     title: t('codex.action.use', { id }),
     lines: [
       t('codex.confirm.switchAuth', { path: auth.path }),
-      t('codex.confirm.switchRouting', { id }),
+      switchRoutingLine(routeTo),
     ],
     confirmLabel: t('codex.confirm.switch'),
     busyLabel: busy,
@@ -151,7 +146,8 @@ function activateConfirm(ctx: Ctx, id: string, auth: AuthState): ActionResult {
  * because a backup the user has to find by hand is not the same as a profile
  * they can switch back to.
  */
-function adoptForm(ctx: Ctx, id: string, auth: AuthState): ActionResult {
+function adoptForm(ctx: Ctx, target: ActivationTarget): ActionResult {
+  const { id, auth, routeTo } = target
   const busy = t('codex.busy.switching', { id })
   return {
     kind: 'form',
@@ -162,7 +158,7 @@ function adoptForm(ctx: Ctx, id: string, auth: AuthState): ActionResult {
     notes: [
       t('codex.note.adoptFound', { mode: auth.authMode || t('status.unset') }),
       t('codex.note.adoptSkip'),
-      t('codex.confirm.switchRouting', { id }),
+      switchRoutingLine(routeTo),
     ],
     busyLabel: () => busy,
     submit: async (values: FormValues) =>
@@ -187,11 +183,11 @@ function successOf(report: WriteReport, titleKey = 'codex.write.switched'): Acti
 }
 
 export async function openActivate(ctx: Ctx, id: string): Promise<ActionResult> {
+  let routeTo: string | undefined
   try {
-    await checkActivation(ctx)
+    routeTo = await activationRoute(ctx, id)
   } catch (err) {
-    const error = toCcsetError(err)
-    return messageScreen(t('error.screenTitle'), [t(error.messageKey, error.params)])
+    return failureScreen(err)
   }
   const [auth, providers] = await Promise.all([loadAuthState(ctx), loadProviders(ctx)])
   if (!providers.parsed) {
@@ -213,16 +209,12 @@ export async function openActivate(ctx: Ctx, id: string): Promise<ActionResult> 
       t('codex.error.unreadableProfile', { path: profile.path }),
     ])
   }
-  if (auth.exists && auth.activeName === null) return adoptForm(ctx, id, auth)
-  return activateConfirm(ctx, id, auth)
+  const target = { id, auth, routeTo }
+  if (auth.exists && auth.activeName === null) return adoptForm(ctx, target)
+  return activateConfirm(ctx, target)
 }
 
 /* ------------------------------------------------------- adopted profiles */
-
-function routingFor(routing: Record<string, string | null>, name: string): string | undefined {
-  const recorded = routing[name]
-  return typeof recorded === 'string' && recorded.length > 0 ? recorded : undefined
-}
 
 /**
  * Restoring an adopted login is the switch in reverse: the credential goes
@@ -231,21 +223,16 @@ function routingFor(routing: Record<string, string | null>, name: string): strin
  * Codex's default routing. Routing to a provider that does not exist would be
  * the exact break this exists to avoid.
  */
-async function runRestore(
-  ctx: Ctx,
-  name: string,
-  routeTo: string | undefined,
-): Promise<WriteReport> {
-  await checkActivation(ctx)
-  routeTo = await profileRoute(ctx, name, (await readConfigFile(codexConfigFile(ctx.home))).data)
+async function runRestore(ctx: Ctx, name: string): Promise<WriteReport> {
+  const routeTo = await activationRoute(ctx, name)
   await stageAuthProfile(ctx, name)
   const previous = await currentModelProvider(ctx)
   const routing = await saveModelProvider(ctx, routeTo)
   let report
   try {
-    report = await activateAuthProfile(ctx, name, null)
+    report = await activateAuthProfile(ctx, name)
   } catch (err) {
-    throw await undoRouting(ctx, routing, previous, err)
+    throw await undoActivation(ctx, { name, routing, previous, adoptedPath: null, error: err })
   }
   return {
     path: routing.path,
@@ -264,13 +251,13 @@ async function runRestore(
 
 /** The restore screen for a saved login that has no provider table of its own. */
 export async function openRestore(ctx: Ctx, name: string): Promise<ActionResult> {
+  let routeTo: string | undefined
   try {
-    await checkActivation(ctx)
+    routeTo = await activationRoute(ctx, name)
   } catch (err) {
-    const error = toCcsetError(err)
-    return messageScreen(t('error.screenTitle'), [t(error.messageKey, error.params)])
+    return failureScreen(err)
   }
-  const [auth, routing] = await Promise.all([loadAuthState(ctx), loadAdoptedRouting(ctx)])
+  const auth = await loadAuthState(ctx)
   const profile = auth.profiles.find((candidate) => candidate.name === name)
   if (profile === undefined) {
     return messageScreen(t('codex.action.restore', { name }), [t('codex.status.noProfileFor', { id: name })])
@@ -281,7 +268,6 @@ export async function openRestore(ctx: Ctx, name: string): Promise<ActionResult>
       t('codex.error.unreadableProfile', { path: profile.path }),
     ])
   }
-  const routeTo = routingFor(routing, name)
   return {
     kind: 'confirm',
     title: t('codex.action.restore', { name }),
@@ -293,6 +279,6 @@ export async function openRestore(ctx: Ctx, name: string): Promise<ActionResult>
     ],
     confirmLabel: t('codex.confirm.restore'),
     busyLabel: t('codex.busy.switching', { id: name }),
-    confirm: async () => successOf(await runRestore(ctx, name, routeTo), 'codex.write.restored'),
+    confirm: async () => successOf(await runRestore(ctx, name), 'codex.write.restored'),
   }
 }

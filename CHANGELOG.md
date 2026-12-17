@@ -1,11 +1,22 @@
 # Changelog
 
 Release behavior and condensed design history. [Releases](https://github.com/Right202209/ccset/releases)
-hold complete release notes; the [verification register](<Important Documentation.md#9-implementation-register-code-complete>)
-links original commands, environments, results and limitations from its concise evidence index and fixed Git archive.
+hold complete release notes; earlier ADRs, plans, and verification registers
+remain in Git history.
 
 ## Unreleased
 
+- Harden usage and Status output: unknown options, commands, arguments and
+  identifiers are redacted instead of echoing raw argv; managed Status URLs
+  show origins and managed model lists show member IDs.
+- Narrow concurrent-write and backup races: compare disk snapshots before
+  backup and publication, publish backup names by exclusive hard link, and
+  replace an authorized malformed target even when the rendered result is
+  empty. No lock/CAS, cross-file transaction or fsync durability exists.
+- Align Codex lifecycle and Provider removal: share effective-route and
+  credential-source checks across TUI/CLI, clean up failed activation and
+  adopted routing on removal, and report post-delete ignore-note failures as
+  partial commits.
 - Consolidate current documentation by subject; replace superseded plans and
   review narratives with summaries and immutable source links.
 - Align scope, command reference, installation, and contributor instructions
@@ -65,12 +76,12 @@ were not established by that evidence.
 
 ## Design history
 
-| Original | Retained decision or current owner |
+| Original | Retained decision |
 | --- | --- |
-| [Original PRD](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/PRD.md) | Claude-first generator, staged Agent/Codec seams, then non-interactive execution. Current scope: [PRD.md](PRD.md); terminology: [CONTEXT.md](CONTEXT.md); durable trade-offs: [ADRs](docs/adr/). |
-| [Original M3 plan](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/milestone-3-non-interactive.md) | Structured operations, patch semantics, secret sources, preflight, credential conflicts, JSON/exit contract. [Current contract](docs/milestone-3-non-interactive.md) retains implementation differences; ADR 0020 supersedes selector/launcher/prompt restrictions only. |
-| [November plan](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/project-plan.md), [follow-up contracts](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/product-review-follow-up.md) | Superseded Phase 0 status and metrics; D1–D7 and F-05–F-13 now have one owner: [project plan](docs/project-plan.md). |
-| [Original register requirements and machine incident](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/Important%20Documentation.md#8-incidental-finding-from-the-design-review) | §1–8 distill lessons and link their durable owners; §9 is an editable evidence index with a fixed Git archive (ADR 0021). Workstation recovery chores were removed from active guidance. |
+| [Original PRD](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/PRD.md) | Claude-first generator, staged Agent/Codec seams, then non-interactive execution. |
+| [Original M3 plan](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/milestone-3-non-interactive.md) | Structured operations, patch semantics, secret sources, preflight, credential conflicts, JSON/exit contract. |
+| [November plan](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/project-plan.md), [follow-up contracts](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/product-review-follow-up.md) | Superseded Phase 0 status and metrics; preserved decisions in Git history. |
+| [Original register requirements and machine incident](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/Important%20Documentation.md#8-incidental-finding-from-the-design-review) | Distilled engineering constraints live in [AGENTS.md](AGENTS.md); historical evidence remains in Git. |
 
 ## Review history
 
@@ -80,10 +91,10 @@ figures and market assumptions are historical, unverified inputs.
 
 | Snapshot | Retained consequence |
 | --- | --- |
-| [September remediation](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/Remediation-Guide.md) | Register §9.53 records closure of its 24 findings; §9.54–9.56 amend that work. [Remediation pointer](Remediation-Guide.md). |
-| [Undated runtime audit](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/review.md) | Credential diagnostics, concurrent writes/backups, and Codex identity/recovery leads remain in the [findings ledger](review.md); closure needs a matching regression and later evidence. |
-| [2026-10-01 resilience audit](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/reviews/2026-10-01-resilience-audit.md) | Two Blockers/seven Highs at `8680074`; §9.63 records no fixes at audit time. [Retained ledger](docs/reviews/2026-10-01-resilience-audit.md). |
-| [Switcher review](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/reviews/2026-11-10-switcher-review.md), [positioning](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/reviews/2026-11-10-switcher-positioning.md), [roadmap](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/reviews/2026-11-10-switcher-roadmap.md), [README draft](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/reviews/2026-11-10-switcher-readme-draft.md) | Narrow switcher, auditable writes, released commands before claims; draft activation/preset assumptions were superseded. D1/D2 and lifecycle priorities are in the plan. |
+| [September remediation](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/Remediation-Guide.md) | Closed 24 findings with follow-up amendments recorded in Git history. |
+| [Undated runtime audit](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/review.md) | Credential diagnostics, concurrent-write/backup races, Status projection, Codex route identity/recovery and post-delete ignore-note reporting were addressed on 2026-12-17; no-lock/CAS TOCTOU and fsync durability limits remain documented in [README.md](README.md). |
+| [2026-10-01 resilience audit](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/reviews/2026-10-01-resilience-audit.md) | Two Blockers/seven Highs at `8680074`, archived in Git history. |
+| [Switcher review](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/reviews/2026-11-10-switcher-review.md), [positioning](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/reviews/2026-11-10-switcher-positioning.md), [roadmap](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/reviews/2026-11-10-switcher-roadmap.md), [README draft](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/reviews/2026-11-10-switcher-readme-draft.md) | Narrow switcher, auditable writes, released commands before claims; draft activation/preset assumptions were superseded. |
 | [Config-as-code review](https://github.com/Right202209/ccset/blob/03a506330d031e72e844e964ba5297d58d9c4dad/docs/reviews/2026-11-10-config-as-code-review.md) | Declarative apply is gated by released redacted diff, credential references, and external multi-machine/CI demand. It is not current behavior. |
 
 All archive links above pin the pre-consolidation repository revision

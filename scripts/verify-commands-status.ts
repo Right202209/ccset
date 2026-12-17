@@ -71,7 +71,7 @@ async function checkStatusEscapesControls(home: string): Promise<void> {
   await fs.mkdir(claudeDir(home), { recursive: true })
   await fs.writeFile(
     providerSettingsPath(home, 'controls'),
-    `${JSON.stringify({ env: { ANTHROPIC_BASE_URL: `https://example.test/${TERMINAL_PAYLOAD}` } })}\n`,
+    `${JSON.stringify({ env: { ANTHROPIC_BASE_URL: 'https://example.test' }, model: TERMINAL_PAYLOAD })}\n`,
     { mode: 0o600 },
   )
   const human = await runCli(['--agent', 'claude-code', 'status'], home)

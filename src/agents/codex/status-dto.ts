@@ -3,6 +3,7 @@ import { readConfigFile } from '../../core/config-file.js'
 import { TomlParseError } from '../../core/errors.js'
 import { readMode } from '../../core/json-file.js'
 import { countUnmanagedKeys, getPath } from '../../core/merge.js'
+import { safeUrlText } from '../../core/url-safety.js'
 import type { Finding, KeyedStatusSection } from '../../operations/types.js'
 import type { BackupsSummary } from '../../operations/status-sections.js'
 import type { JsonObject, JsonValue } from '../../types.js'
@@ -83,7 +84,7 @@ function toProviderStatus(record: ProviderRecord): CodexProviderStatus {
   return {
     id: record.id,
     displayName: record.displayName,
-    baseUrl: record.baseUrl,
+    baseUrl: safeUrlText(record.baseUrl),
     wireApi: record.wireApi,
     requiresOpenaiAuth: record.requiresOpenaiAuth,
     unmanagedKeys: record.unmanagedKeys,

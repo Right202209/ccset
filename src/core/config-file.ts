@@ -32,6 +32,17 @@ export interface LoadedConfig {
   data: JsonObject
   /** Original document, for a codec that edits rather than re-serialises. */
   raw: string
+  /**
+   * Bytes observed on disk at read time when they differ from the merge base,
+   * as with a confirmed replace-invalid. Commit uses it to refuse overwriting
+   * a target that changed after the read.
+   */
+  expectedOnDisk?: DiskSnapshot
+}
+
+export interface DiskSnapshot {
+  exists: boolean
+  raw: string
 }
 
 export function configFile(path: string, codec: ConfigFile['codec']): ConfigFile {
@@ -39,8 +50,24 @@ export function configFile(path: string, codec: ConfigFile['codec']): ConfigFile
 }
 
 /** A base with nothing in it: the confirmed answer to a malformed target. */
-export function emptyConfig(path: string): LoadedConfig {
-  return { path, exists: false, data: {}, raw: '' }
+export function emptyConfig(path: string, expectedOnDisk?: DiskSnapshot): LoadedConfig {
+  return {
+    path,
+    exists: false,
+    data: {},
+    raw: '',
+    ...(expectedOnDisk === undefined ? {} : { expectedOnDisk }),
+  }
+}
+
+/** Reads the bytes a concurrent-writer guard compares against before writing. */
+export async function readDiskSnapshot(filePath: string): Promise<DiskSnapshot> {
+  try {
+    return { exists: true, raw: await fs.readFile(filePath, 'utf8') }
+  } catch (err) {
+    if (isNotFound(err)) return { exists: false, raw: '' }
+    throw wrapFsError(err, filePath, 'r')
+  }
 }
 
 function parse(file: ConfigFile, raw: string): JsonObject {

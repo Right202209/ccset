@@ -1,4 +1,5 @@
 import { promises as fs } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import {
   BACKUP_INFIX,
@@ -6,7 +7,7 @@ import {
   MAX_BACKUPS,
   MAX_BACKUP_NAME_ATTEMPTS,
 } from './constants.js'
-import { BackupCleanupError, type CcsetError, isNotFound, wrapFsError } from './errors.js'
+import { BackupCleanupError, errorCode, type CcsetError, isNotFound, wrapFsError } from './errors.js'
 import { t } from '../i18n/index.js'
 import { ensureDir, fileExists } from './json-file.js'
 import { copyPrivateFile, temporaryPath } from './atomic-file.js'
@@ -29,30 +30,41 @@ export async function backupFile(dir: string, filePath: string): Promise<string 
   if (!(await fileExists(filePath))) return null
   await ensureDir(dir)
   const basename = path.basename(filePath)
-  const destination = await uniqueBackupPath(dir, basename)
   const pendingName = path.basename(temporaryPath(dir, basename, 'partial'))
   const pending = path.join(dir, `${BACKUP_TEMP_PREFIX}${pendingName}`)
+  let destination: string
   try {
     await copyPrivateFile(filePath, pending)
-    await fs.rename(pending, destination)
+    destination = await linkBackup(pending, dir, basename)
   } catch (err) {
+    throw wrapFsError(err, filePath, 'rw')
+  } finally {
     await fs.unlink(pending).catch(() => undefined)
-    throw wrapFsError(err, destination, 'rw')
   }
   await pruneBackups(dir, basename)
   return destination
 }
 
-/** Two writes inside the same millisecond must not overwrite each other. */
-async function uniqueBackupPath(dir: string, basename: string): Promise<string> {
-  const stamp = Date.now()
-  const base = path.join(dir, `${basename}${BACKUP_INFIX}${stamp}`)
-  if (!(await fileExists(base))) return base
+/**
+ * Publishes the completed copy by hard link, which refuses an existing name.
+ * Two writers in the same millisecond therefore get distinct backups instead
+ * of silently overwriting one another between the existence check and rename.
+ */
+async function linkBackup(pending: string, dir: string, basename: string): Promise<string> {
+  const base = path.join(dir, `${basename}${BACKUP_INFIX}${Date.now()}`)
   for (let attempt = 1; attempt < MAX_BACKUP_NAME_ATTEMPTS; attempt += 1) {
-    const candidate = `${base}-${attempt}`
-    if (!(await fileExists(candidate))) return candidate
+    const candidate = attempt === 1 ? base : `${base}-${attempt}`
+    try {
+      await fs.link(pending, candidate)
+      return candidate
+    } catch (err) {
+      if (errorCode(err) === 'EEXIST') continue
+      throw wrapFsError(err, candidate, 'rw')
+    }
   }
-  return `${base}-${process.pid}`
+  const fallback = `${base}-${process.pid}-${randomUUID()}`
+  await fs.link(pending, fallback)
+  return fallback
 }
 
 interface BackupEntry {

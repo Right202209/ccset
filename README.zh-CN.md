@@ -6,7 +6,7 @@
 npx @droite/ccset
 ```
 
-[English](README.md) · [文档网站](https://right202209.github.io/ccset/)
+[English](README.md) · [更新日志](CHANGELOG.md)
 
 ## 动图演示
 
@@ -50,9 +50,7 @@ ccset claude-code status --json
 ccset opencode global set --model example/model --dry-run
 ```
 
-脚本通过位置参数、`--agent` 或 `CCSET_AGENT` 指定 Agent。`set` 只改传入字段，`--unset` 删除指定字段。Status 只读，dry-run 不写文件、不创建备份。密钥只通过密钥存储注入的 **`CCSET_TOKEN`** 或显式 **`--token-stdin`** 传入，不放进命令参数。
-
-选项、JSON、拒绝条件和退出码见 [CLI 指南](docs/zh-CN/user-guide.zh-CN.md#cli)与[命令契约](docs/zh-CN/milestone-3-non-interactive.zh-CN.md)。
+脚本通过位置参数、`--agent` 或 `CCSET_AGENT` 指定 Agent。`set` 只改传入字段，`--unset` 删除指定字段。Status 只读，dry-run 不写文件、不创建备份。密钥只通过密钥存储注入的 **`CCSET_TOKEN`** 或显式 **`--token-stdin`** 传入，不放进命令参数。运行 `ccset --help` 查看完整命令与选项。
 
 ## 文件与密钥安全
 
@@ -61,10 +59,10 @@ ccset opencode global set --model example/model --dry-run
 - TUI 密钥字段遮罩显示，命令输出省略受管凭据字段。**文件与备份可能包含明文密钥。** 每个文件最多十份备份，通过**状态 → 清除 ccset 备份**删除。
 - 删除、忽略提供商是需确认的 TUI 操作。删除移除整个目标文件/块；忽略只修改 ccset 的列表偏好。
 
-配置编辑在本地完成。Claude Code 的可选连接测试确认目标主机、拒绝重定向并丢弃响应体；`run` 启动 Claude Code，由它自行发请求。逐文件原子写入不保护并发写入。[安全待处理项](review.md)和[用户指南](docs/zh-CN/user-guide.zh-CN.md#不会对你的文件做的事)记录实际限制。
+配置编辑在本地完成。Claude Code 的可选连接测试确认目标主机、拒绝重定向并丢弃响应体；`run` 启动 Claude Code，由它自行发请求。逐文件原子写入与乐观变更检查不能消除并发写入竞态、跨文件事务或 fsync 持久化限制。
 
 ## 项目指南
 
 支持 macOS/Linux；WSL、Windows Terminal/PowerShell 为尽力支持；`cmd.exe` 不受支持。ccset 不管理 Windows ACL。只维护 npm 最新发布版。
 
-[用户指南](docs/zh-CN/user-guide.zh-CN.md) · [支持](docs/zh-CN/SUPPORT.zh-CN.md) · [安全](docs/zh-CN/SECURITY.zh-CN.md) · [贡献](docs/zh-CN/CONTRIBUTING.zh-CN.md) · [验证](docs/zh-CN/verification.zh-CN.md) · [添加 Agent](docs/zh-CN/adding-an-agent.zh-CN.md) · [MIT](LICENSE)
+[更新日志](CHANGELOG.md) · [支持](SUPPORT.md) · [安全](SECURITY.md) · [贡献](CONTRIBUTING.md) · [MIT](LICENSE)

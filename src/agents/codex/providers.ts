@@ -11,11 +11,12 @@ import {
 import { isPlainObject } from '../../core/json-file.js'
 import { countUnmanagedKeys, getPath, type ManagedWrite } from '../../core/merge.js'
 import { removeConfigPath, removeFile, type RemovalReport } from '../../core/remove.js'
+import type { TargetRecord } from '../../core/target.js'
 import { applyPlan, planTargets, readPatchBase } from '../../operations/commit.js'
 import { intOrUndefined, jsonToText, textOrUndefined, withDefaults } from '../../core/values.js'
 import { t } from '../../i18n/index.js'
 import { authProfileWrites } from './auth.js'
-import { CREDENTIAL_SOURCE_KEYS, REQUIRES_OPENAI_AUTH, WIRE_API_RESPONSES } from './constants.js'
+import { REQUIRES_OPENAI_AUTH, WIRE_API_RESPONSES } from './constants.js'
 import { codexConfigFile } from './global.js'
 import {
   INTEGER_FIELD_IDS,
@@ -28,6 +29,10 @@ import {
   validateProviderId,
 } from './manifest.js'
 import { authProfilePath, backupsDir, launchCommand } from './paths.js'
+import { credentialSourceKeys, refuseOverridingCredentialSource } from './preconditions.js'
+import { clearAdoptedRouting } from './routing.js'
+
+export { refuseOverridingCredentialSource }
 
 /** One `[model_providers.<id>]` table inside the single config document. */
 export interface ProviderRecord {
@@ -111,34 +116,6 @@ export function emitProvider(values: FormValues): ManagedWrite[] {
       value: optional('streamIdleTimeoutMs', values),
     },
   ]
-}
-
-/**
- * Codex reads a provider credential from `env_key` or
- * `experimental_bearer_token` before it ever looks at auth.json, so a block
- * carrying either makes ccset's saved credential dead letters. Writing the
- * block anyway would report success while Codex kept using the old source --
- * or failed on a missing environment variable -- so the save is refused and
- * the conflicting keys are named instead.
- */
-function credentialSourceKeys(data: JsonObject, id: string): string[] {
-  return CREDENTIAL_SOURCE_KEYS.filter(
-    (key) => getPath(data, providerKeyPath(id, key)) !== undefined,
-  )
-}
-
-/**
- * Shared by both surfaces of the save: the TUI form and the Non-interactive
- * command run the same preconditions, so neither can report success while
- * Codex would keep reading the credential from somewhere else.
- */
-export function refuseOverridingCredentialSource(data: JsonObject, id: string): void {
-  const present = credentialSourceKeys(data, id)
-  if (present.length === 0) return
-  throw new ValidationError('codex.error.credentialSourceConflict', {
-    id,
-    keys: present.join(', '),
-  })
 }
 
 /**
@@ -265,12 +242,24 @@ export async function removeProvider(ctx: Ctx, id: string): Promise<RemovalRepor
     throw new ValidationError('codex.validate.routedToProvider', { id })
   }
   const profile = await removeFile(backupsDir(ctx.home), authProfilePath(ctx.home, id))
+  let table: TargetRecord
   try {
-    const table = await removeConfigPath(file, providerPath(id), backupsDir(ctx.home))
-    return { changed: profile.changed || table.changed, targets: [profile, table] }
+    table = await removeConfigPath(file, providerPath(id), backupsDir(ctx.home))
   } catch (err) {
     // The credential is already gone, so the failure has to say what landed.
-    if (profile.changed) throw new PartialCommitError([profile], toCcsetError(err))
-    throw err
+    throw partialIfChanged([profile], err)
   }
+  let routing: TargetRecord | null = null
+  try {
+    routing = await clearAdoptedRouting(ctx, id)
+  } catch (err) {
+    throw partialIfChanged([profile, table], err)
+  }
+  const targets = routing === null ? [profile, table] : [profile, table, routing]
+  return { changed: targets.some((target) => target.changed), targets }
+}
+
+function partialIfChanged(records: TargetRecord[], err: unknown): unknown {
+  const committed = records.filter((record) => record.changed)
+  return committed.length === 0 ? err : new PartialCommitError(committed, toCcsetError(err))
 }

@@ -1,8 +1,10 @@
 import { backupFile } from '../core/backup.js'
 import {
   emptyConfig,
+  readDiskSnapshot,
   readConfigFile,
   renderConfigFile,
+  type DiskSnapshot,
   type LoadedConfig,
 } from '../core/config-file.js'
 import { FILE_MODE } from '../core/constants.js'
@@ -33,6 +35,8 @@ export interface WriteTarget {
   backupsDir: string
   /** The exact bytes the operation intends on disk. */
   rendered: string
+  /** The bytes the plan was built from; commit refuses if the disk moved on. */
+  expected: DiskSnapshot
   exists: boolean
   /** False: the plan changes nothing, so a command must not write or back up. */
   changed: boolean
@@ -62,12 +66,14 @@ function isEmptyDocument(codec: ConfigFile['codec'], rendered: string): boolean 
 }
 
 /**
- * A target that does not exist and would receive an empty document is left
- * absent: configuring nothing is not a reason to create an empty file.
+ * A target that does not exist on disk and would receive an empty document is
+ * left absent: configuring nothing is not a reason to create an empty file.
+ * A malformed target authorized for replacement exists on disk, so even an
+ * empty rendered document must replace its bytes and back them up.
  */
-function isNoOp(base: LoadedConfig, codec: ConfigFile['codec'], rendered: string): boolean {
-  if (!base.exists) return isEmptyDocument(codec, rendered)
-  return rendered === base.raw
+function isNoOp(expected: DiskSnapshot, codec: ConfigFile['codec'], rendered: string): boolean {
+  if (!expected.exists) return isEmptyDocument(codec, rendered)
+  return rendered === expected.raw
 }
 
 /**
@@ -81,7 +87,9 @@ export async function readPatchBase(file: ConfigFile, allowReplace: boolean): Pr
   try {
     return await readConfigFile(file)
   } catch (err) {
-    if (allowReplace && err instanceof ConfigParseError) return emptyConfig(file.path)
+    if (allowReplace && err instanceof ConfigParseError) {
+      return emptyConfig(file.path, await readDiskSnapshot(file.path))
+    }
     throw err
   }
 }
@@ -89,14 +97,23 @@ export async function readPatchBase(file: ConfigFile, allowReplace: boolean): Pr
 export function planTargets(inputs: PlanInput[]): WriteTarget[] {
   return inputs.map((input) => {
     const rendered = renderConfigFile(input.file, input.base, input.writes)
+    const expected = input.base.expectedOnDisk ?? { exists: input.base.exists, raw: input.base.raw }
     return {
       file: input.file,
       backupsDir: input.backupsDir,
       rendered,
-      exists: input.base.exists,
-      changed: !isNoOp(input.base, input.file.codec, rendered),
+      expected,
+      exists: expected.exists,
+      changed: !isNoOp(expected, input.file.codec, rendered),
     }
   })
+}
+
+/** Optimistic conflict policy: refuse a target whose bytes moved after the read. */
+async function assertUnchanged(target: WriteTarget): Promise<void> {
+  const current = await readDiskSnapshot(target.file.path)
+  if (current.exists === target.expected.exists && current.raw === target.expected.raw) return
+  throw new CcsetError('error.concurrentModification', EXIT_RUNTIME, { path: target.file.path })
 }
 
 async function recordWithoutWrite(target: WriteTarget, effective: boolean): Promise<TargetRecord> {
@@ -114,31 +131,42 @@ function commitFailure(committed: TargetRecord[], err: unknown): CcsetError {
   return committed.length === 0 ? cause : new PartialCommitError(committed, cause)
 }
 
+async function assertPreflight(targets: WriteTarget[], options: ApplyOptions): Promise<void> {
+  if (options.dryRun) return
+  for (const target of targets) {
+    if (target.changed || !options.skipUnchanged) await assertUnchanged(target)
+  }
+}
+
+async function writeTarget(target: WriteTarget, records: TargetRecord[]): Promise<void> {
+  try {
+    await assertUnchanged(target)
+    const backupPath = await backupFile(target.backupsDir, target.file.path)
+    await assertUnchanged(target)
+    await writeTextAtomic(target.file.path, target.rendered)
+    records.push({
+      path: target.file.path,
+      mode: await readMode(target.file.path),
+      backupPath,
+      changed: true,
+    })
+  } catch (err) {
+    throw commitFailure(records, err)
+  }
+}
+
 export async function applyPlan(targets: WriteTarget[], options: ApplyOptions): Promise<ApplyOutcome> {
   const records: TargetRecord[] = []
-  let changed = false
+  await assertPreflight(targets, options)
   for (const target of targets) {
     const effective = target.changed || !options.skipUnchanged
     if (options.dryRun || !effective) {
       records.push(await recordWithoutWrite(target, effective))
-      changed = changed || effective
       continue
     }
-    try {
-      const backupPath = await backupFile(target.backupsDir, target.file.path)
-      await writeTextAtomic(target.file.path, target.rendered)
-      records.push({
-        path: target.file.path,
-        mode: await readMode(target.file.path),
-        backupPath,
-        changed: true,
-      })
-      changed = true
-    } catch (err) {
-      throw commitFailure(records, err)
-    }
+    await writeTarget(target, records)
   }
-  return { changed, records }
+  return { changed: records.some((record) => record.changed), records }
 }
 
 /**

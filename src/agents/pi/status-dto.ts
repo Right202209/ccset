@@ -3,6 +3,7 @@ import { readConfigFile } from '../../core/config-file.js'
 import { JsonParseError } from '../../core/errors.js'
 import { fileExists, isPlainObject, readMode } from '../../core/json-file.js'
 import { countUnmanagedKeys, getPath } from '../../core/merge.js'
+import { displayUrl, safeUrlValue } from '../../core/url-safety.js'
 import type { Finding, KeyedStatusSection, StatusGlance } from '../../operations/types.js'
 import { backupsSection, type BackupsSummary } from '../../operations/status-sections.js'
 import { statusGlanceActions } from '../../operations/status-glance.js'
@@ -13,7 +14,6 @@ import {
   providerApiKeyPath,
   providerApiPath,
   providerBaseUrlPath,
-  providerModelsPath,
 } from './manifest.js'
 import { authPath, backupsDir, modelsFile, settingsFile } from './paths.js'
 import { loadProviders, type ProviderRecord } from './providers.js'
@@ -66,9 +66,9 @@ function toProviderStatus(data: JsonObject, record: ProviderRecord): PiProviderS
   return {
     id: record.id,
     managed: {
-      baseUrl: getPath(data, providerBaseUrlPath(record.id)),
+      baseUrl: safeUrlValue(getPath(data, providerBaseUrlPath(record.id))),
       api: getPath(data, providerApiPath(record.id)),
-      models: getPath(data, providerModelsPath(record.id)),
+      models: record.models,
     },
     apiKeyPresent: getPath(data, providerApiKeyPath(record.id)) !== undefined,
     unmanagedKeys: record.unmanagedKeys,
@@ -191,7 +191,7 @@ function lineOf(id: string, labelKey: string, managed: Record<string, JsonValue 
   if (value === undefined) return { labelKey, valueKey: 'status.unset' }
   return {
     labelKey,
-    value: Array.isArray(value) ? value.map(memberLabel).join(', ') : String(value),
+    value: Array.isArray(value) ? value.map(memberLabel).join(', ') : displayUrl(String(value)),
   }
 }
 
